@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>教室ビンゴ｜数字・九九・漢字</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#1e293b; --panel2:#334155;
+    --accent:#f59e0b; --accent2:#38bdf8; --good:#22c55e;
+    --text:#f8fafc; --muted:#94a3b8; --line:#475569;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",system-ui,sans-serif;
+    background:linear-gradient(160deg,#0f172a,#1e293b);
+    color:var(--text); min-height:100%;
+  }
+  header{
+    display:flex;align-items:center;justify-content:space-between;
+    gap:12px;padding:14px 22px;background:rgba(15,23,42,.8);
+    border-bottom:2px solid var(--line);position:sticky;top:0;z-index:20;
+    backdrop-filter:blur(6px);flex-wrap:wrap;
+  }
+  h1{font-size:1.35rem;margin:0;letter-spacing:.03em;}
+  h1 span{color:var(--accent);}
+  .modes{display:flex;gap:8px;flex-wrap:wrap;}
+  .mode-btn{
+    font-size:1rem;padding:10px 18px;border-radius:999px;border:2px solid var(--line);
+    background:var(--panel);color:var(--text);cursor:pointer;font-weight:700;transition:.15s;
+  }
+  .mode-btn:hover{border-color:var(--accent2);}
+  .mode-btn.active{background:var(--accent);border-color:var(--accent);color:#1a1200;}
+  main{padding:22px;max-width:1200px;margin:0 auto;}
+  .layout{display:grid;grid-template-columns:1.15fr .85fr;gap:22px;align-items:start;}
+  @media(max-width:880px){.layout{grid-template-columns:1fr;}}
+  .card{background:var(--panel);border:2px solid var(--line);border-radius:20px;padding:22px;}
+  .settings{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin-bottom:18px;}
+  .settings label{font-size:.95rem;color:var(--muted);font-weight:700;}
+  select,input[type=number]{
+    font-size:1rem;padding:8px 12px;border-radius:10px;border:2px solid var(--line);
+    background:var(--panel2);color:var(--text);font-weight:700;
+  }
+  .chk{display:inline-flex;align-items:center;gap:5px;background:var(--panel2);
+    padding:6px 11px;border-radius:10px;cursor:pointer;font-weight:700;font-size:.95rem;user-select:none;}
+  .chk input{width:18px;height:18px;accent-color:var(--accent);}
+  textarea{width:100%;min-height:90px;font-size:1.05rem;padding:10px;border-radius:12px;
+    border:2px solid var(--line);background:var(--panel2);color:var(--text);resize:vertical;}
+
+  /* Draw stage */
+  .stage{text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    min-height:340px;background:radial-gradient(circle at 50% 40%,#334155,#1e293b);
+    border-radius:20px;border:2px solid var(--line);padding:24px;position:relative;overflow:hidden;}
+  .kicker{color:var(--muted);font-size:1.1rem;font-weight:700;letter-spacing:.1em;margin-bottom:6px;}
+  .display{font-weight:900;line-height:1.05;text-shadow:0 6px 30px rgba(0,0,0,.4);}
+  .display.num{font-size:min(30vw,220px);color:var(--accent);}
+  .display.kuku{font-size:min(16vw,120px);color:var(--accent2);}
+  .display.kanji{font-size:min(34vw,260px);color:#fff;font-family:"Yu Mincho","Hiragino Mincho ProN",serif;}
+  .answer{margin-top:8px;font-size:min(18vw,120px);font-weight:900;color:var(--good);}
+  .answer.hidden{color:var(--muted);opacity:.35;}
+  .placeholder{color:var(--muted);font-size:1.6rem;font-weight:800;}
+  .btnrow{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:20px;}
+  button.act{font-size:1.25rem;font-weight:900;padding:16px 30px;border-radius:16px;border:none;cursor:pointer;transition:.12s;}
+  button.act:active{transform:translateY(2px);}
+  .draw{background:var(--accent);color:#1a1200;box-shadow:0 6px 0 #b8770a;}
+  .draw:disabled{background:var(--panel2);color:var(--muted);box-shadow:none;cursor:not-allowed;}
+  .reveal{background:var(--good);color:#04310f;box-shadow:0 6px 0 #157f38;}
+  .ghost{background:var(--panel2);color:var(--text);border:2px solid var(--line);}
+  .counter{margin-top:14px;color:var(--muted);font-weight:700;font-size:1rem;}
+
+  /* History */
+  h2{font-size:1.1rem;margin:0 0 12px;color:var(--accent2);}
+  .num-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;}
+  .num-grid.small{grid-template-columns:repeat(5,1fr);}
+  .cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:8px;
+    background:var(--panel2);font-weight:800;font-size:.95rem;color:var(--muted);border:1px solid var(--line);}
+  .cell.hit{background:var(--accent);color:#1a1200;border-color:var(--accent);animation:pop .3s;}
+  @keyframes pop{0%{transform:scale(.4)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+  .hist-list{display:flex;flex-wrap:wrap;gap:8px;}
+  .tag{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-weight:800;}
+  .tag.mincho{font-family:"Yu Mincho",serif;font-size:1.3rem;}
+  .empty{color:var(--muted);font-weight:700;}
+
+  /* Print cards */
+  .tools{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:18px;padding-top:18px;border-top:2px dashed var(--line);}
+  #printArea{display:none;}
+  .hint{color:var(--muted);font-size:.85rem;margin-top:8px;line-height:1.5;}
+
+  @media print{
+    body{background:#fff;color:#000;}
+    header,main{display:none !important;}
+    #printArea{display:block !important;background:#fff;padding:0;margin:0;}
+    .sheet{page-break-after:always;display:flex;flex-direction:column;align-items:center;padding:24px;}
+    .pcard{border:3px solid #000;border-radius:14px;width:15cm;}
+    .pcard .ptitle{text-align:center;font-weight:900;font-size:22px;padding:10px;border-bottom:3px solid #000;}
+    .pgrid{display:grid;grid-template-columns:repeat(5,1fr);}
+    .pgrid .pc{aspect-ratio:1;display:flex;align-items:center;justify-content:center;
+      border:2px solid #000;font-weight:900;font-size:34px;font-family:inherit;}
+    .pgrid .pc.free{background:#000;color:#fff;font-size:20px;}
+    .pname{margin-top:14px;font-size:18px;font-weight:700;}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>教室<span>ビンゴ</span></h1>
+  <div class="modes">
+    <button class="mode-btn active" data-mode="num">数字</button>
+    <button class="mode-btn" data-mode="kuku">九九</button>
+    <button class="mode-btn" data-mode="kanji">漢字</button>
+  </div>
+  <button class="ghost act" style="font-size:1rem;padding:10px 16px" onclick="toggleFull()">⛶ 全画面</button>
+</header>
+
+<main>
+  <!-- ===== 数字モード ===== -->
+  <section id="mode-num">
+    <div class="settings">
+      <label>数字の範囲：
+        <select id="numMax">
+          <option value="25">1〜25</option>
+          <option value="50">1〜50</option>
+          <option value="75" selected>1〜75</option>
+          <option value="99">1〜99</option>
+        </select>
+      </label>
+      <button class="ghost act" style="font-size:1rem;padding:9px 16px" onclick="resetNum()">🔄 リセット</button>
+    </div>
+    <div class="layout">
+      <div class="stage">
+        <div class="kicker">つぎの数字</div>
+        <div id="numDisplay" class="display num"><span class="placeholder">スタート！</span></div>
+        <div class="btnrow">
+          <button class="draw act" id="numDraw" onclick="drawNum()">数字を引く（Space）</button>
+        </div>
+        <div class="counter" id="numCounter">残り 75 個</div>
+      </div>
+      <div class="card">
+        <h2>出た数字</h2>
+        <div id="numHist" class="num-grid"></div>
+        <div class="tools">
+          <label>印刷枚数：<input type="number" id="numCards" value="30" min="1" max="120" style="width:80px"></label>
+          <button class="ghost act" style="font-size:1rem;padding:10px 16px" onclick="printCards('num')">🖨️ カードを印刷</button>
+        </div>
+        <div class="hint">配布用のビンゴカード（5×5・中央フリー）を人数分まとめて印刷できます。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 九九モード ===== -->
+  <section id="mode-kuku" style="display:none">
+    <div class="settings">
+      <label>出題する段：</label>
+      <span id="kukuTables"></span>
+      <label class="chk"><input type="checkbox" id="kukuAuto"> 答えを自動で表示</label>
+      <button class="ghost act" style="font-size:1rem;padding:9px 16px" onclick="resetKuku()">🔄 リセット</button>
+    </div>
+    <div class="layout">
+      <div class="stage">
+        <div class="kicker">もんだい</div>
+        <div id="kukuDisplay" class="display kuku"><span class="placeholder">スタート！</span></div>
+        <div id="kukuAnswer" class="answer hidden"></div>
+        <div class="btnrow">
+          <button class="draw act" id="kukuDraw" onclick="drawKuku()">もんだいを出す（Space）</button>
+          <button class="reveal act" id="kukuReveal" onclick="revealKuku()">答えを見る</button>
+        </div>
+        <div class="counter" id="kukuCounter">残り 81 問</div>
+      </div>
+      <div class="card">
+        <h2>出た問題</h2>
+        <div id="kukuHist" class="hist-list"><span class="empty">まだありません</span></div>
+        <div class="tools">
+          <label>印刷枚数：<input type="number" id="kukuCards" value="30" min="1" max="120" style="width:80px"></label>
+          <button class="ghost act" style="font-size:1rem;padding:10px 16px" onclick="printCards('kuku')">🖨️ カードを印刷</button>
+        </div>
+        <div class="hint">カードには九九の「答え」が並びます。問題が出たら答えのマスを探して開けます。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 漢字モード ===== -->
+  <section id="mode-kanji" style="display:none">
+    <div class="settings">
+      <label>漢字リスト：
+        <select id="kanjiSet" onchange="onKanjiSet()">
+          <option value="g1">小学1年（80字）</option>
+          <option value="g2">小学2年（160字）</option>
+          <option value="custom">じぶんで入力</option>
+        </select>
+      </label>
+      <button class="ghost act" style="font-size:1rem;padding:9px 16px" onclick="resetKanji()">🔄 リセット</button>
+    </div>
+    <div id="kanjiCustomWrap" style="display:none;margin-bottom:16px">
+      <textarea id="kanjiCustom" placeholder="漢字や言葉を、スペース・改行・カンマで区切って入力してください。例：　海　山　川　空　森 …"></textarea>
+      <button class="ghost act" style="font-size:1rem;padding:9px 16px;margin-top:8px" onclick="applyCustom()">このリストを使う</button>
+    </div>
+    <div class="layout">
+      <div class="stage">
+        <div class="kicker">この漢字！</div>
+        <div id="kanjiDisplay" class="display kanji"><span class="placeholder">スタート！</span></div>
+        <div class="btnrow">
+          <button class="draw act" id="kanjiDraw" onclick="drawKanji()">漢字を引く（Space）</button>
+        </div>
+        <div class="counter" id="kanjiCounter"></div>
+      </div>
+      <div class="card">
+        <h2>出た漢字</h2>
+        <div id="kanjiHist" class="hist-list"><span class="empty">まだありません</span></div>
+        <div class="tools">
+          <label>印刷枚数：<input type="number" id="kanjiCards" value="30" min="1" max="120" style="width:80px"></label>
+          <button class="ghost act" style="font-size:1rem;padding:10px 16px" onclick="printCards('kanji')">🖨️ カードを印刷</button>
+        </div>
+        <div class="hint">選んだリストからランダムにカードを作ります（24字以上必要）。</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="printArea"></div>
+
+<script>
+/* ============ 共通 ============ */
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function toggleFull(){ if(!document.fullscreenElement){document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();}else{document.exitFullscreen&&document.exitFullscreen();} }
+
+let currentMode='num';
+document.querySelectorAll('.mode-btn').forEach(b=>b.onclick=()=>{
+  currentMode=b.dataset.mode;
+  document.querySelectorAll('.mode-btn').forEach(x=>x.classList.toggle('active',x===b));
+  ['num','kuku','kanji'].forEach(m=>document.getElementById('mode-'+m).style.display = m===currentMode?'':'none');
+});
+
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'){
+    const tag=(e.target.tagName||'').toLowerCase();
+    if(tag==='textarea'||tag==='input'||tag==='select')return;
+    e.preventDefault();
+    if(currentMode==='num')drawNum();
+    else if(currentMode==='kuku')drawKuku();
+    else drawKanji();
+  }
+});
+
+/* ============ 数字ビンゴ ============ */
+let numPool=[], numDrawn=[];
+function buildNum(){
+  const max=+document.getElementById('numMax').value;
+  numPool=shuffle(Array.from({length:max},(_,i)=>i+1));
+  numDrawn=[];
+  document.getElementById('numDisplay').innerHTML='<span class="placeholder">スタート！</span>';
+  renderNumHist(max);
+  document.getElementById('numDraw').disabled=false;
+  document.getElementById('numCounter').textContent='残り '+max+' 個';
+}
+function renderNumHist(max){
+  const g=document.getElementById('numHist');
+  g.className='num-grid'+(max<=25?' small':'');
+  g.innerHTML='';
+  for(let n=1;n<=max;n++){
+    const d=document.createElement('div');
+    d.className='cell'+(numDrawn.includes(n)?' hit':'');
+    d.textContent=n; g.appendChild(d);
+  }
+}
+function drawNum(){
+  if(!numPool.length)return;
+  const n=numPool.pop(); numDrawn.push(n);
+  const max=+document.getElementById('numMax').value;
+  document.getElementById('numDisplay').innerHTML=n;
+  renderNumHist(max);
+  document.getElementById('numCounter').textContent='残り '+numPool.length+' 個';
+  if(!numPool.length)document.getElementById('numDraw').disabled=true;
+}
+function resetNum(){buildNum();}
+document.getElementById('numMax').onchange=buildNum;
+
+/* ============ 九九ビンゴ ============ */
+let kukuPool=[], kukuCur=null;
+const kukuBox=document.getElementById('kukuTables');
+for(let t=1;t<=9;t++){
+  const l=document.createElement('label'); l.className='chk';
+  l.innerHTML='<input type="checkbox" value="'+t+'" checked>'+t+'の段';
+  l.querySelector('input').onchange=buildKuku;
+  kukuBox.appendChild(l);
+}
+function selectedTables(){return [...kukuBox.querySelectorAll('input:checked')].map(i=>+i.value);}
+function buildKuku(){
+  const tabs=selectedTables();
+  const pairs=[];
+  tabs.forEach(a=>{for(let b=1;b<=9;b++)pairs.push([a,b]);});
+  kukuPool=shuffle(pairs); kukuCur=null;
+  document.getElementById('kukuDisplay').innerHTML='<span class="placeholder">スタート！</span>';
+  document.getElementById('kukuAnswer').className='answer hidden';
+  document.getElementById('kukuAnswer').textContent='';
+  document.getElementById('kukuHist').innerHTML='<span class="empty">まだありません</span>';
+  document.getElementById('kukuDraw').disabled=!pairs.length;
+  document.getElementById('kukuCounter').textContent='残り '+pairs.length+' 問';
+}
+function drawKuku(){
+  if(!kukuPool.length)return;
+  kukuCur=kukuPool.pop();
+  const [a,b]=kukuCur;
+  document.getElementById('kukuDisplay').innerHTML=a+' × '+b;
+  const ans=document.getElementById('kukuAnswer');
+  ans.textContent='= '+(a*b);
+  ans.className='answer'+(document.getElementById('kukuAuto').checked?'':' hidden');
+  // history
+  const h=document.getElementById('kukuHist');
+  if(h.querySelector('.empty'))h.innerHTML='';
+  const t=document.createElement('span'); t.className='tag';
+  t.textContent=a+'×'+b+'='+(a*b); h.prepend(t);
+  document.getElementById('kukuCounter').textContent='残り '+kukuPool.length+' 問';
+  if(!kukuPool.length)document.getElementById('kukuDraw').disabled=true;
+}
+function revealKuku(){document.getElementById('kukuAnswer').className='answer';}
+function resetKuku(){buildKuku();}
+
+/* ============ 漢字ビンゴ ============ */
+const KANJI={
+ g1:"一 右 雨 円 王 音 下 火 花 貝 学 気 九 休 玉 金 空 月 犬 見 五 口 校 左 三 山 子 四 糸 字 耳 七 車 手 十 出 女 小 上 森 人 水 正 生 青 夕 石 赤 千 川 先 早 草 足 村 大 男 竹 中 虫 町 天 田 土 二 日 入 年 白 八 百 文 木 本 名 目 立 力 林 六".split(/\s+/),
+ g2:"引 羽 雲 園 遠 何 科 夏 家 歌 画 回 会 海 絵 外 角 楽 活 間 丸 岩 顔 汽 記 帰 弓 牛 魚 京 強 教 近 兄 形 計 元 言 原 戸 古 午 後 語 工 公 広 交 光 考 行 高 黄 合 谷 国 黒 今 才 細 作 算 止 市 矢 姉 思 紙 寺 自 時 室 社 弱 首 秋 週 春 書 少 場 色 食 心 新 親 図 数 西 声 星 晴 切 雪 船 線 前 組 走 多 太 体 台 地 池 知 茶 昼 長 鳥 朝 直 通 弟 店 点 電 刀 冬 当 東 答 頭 同 道 読 内 南 肉 馬 売 買 麦 半 番 父 風 分 聞 米 歩 母 方 北 毎 妹 万 明 鳴 毛 門 夜 野 友 用 曜 来 里 理 話".split(/\s+/)
+};
+let kanjiCustomList=[];
+let kanjiPool=[];
+function currentKanjiList(){
+  const set=document.getElementById('kanjiSet').value;
+  if(set==='custom')return kanjiCustomList;
+  return KANJI[set];
+}
+function onKanjiSet(){
+  document.getElementById('kanjiCustomWrap').style.display =
+    document.getElementById('kanjiSet').value==='custom'?'':'none';
+  buildKanji();
+}
+function applyCustom(){
+  const raw=document.getElementById('kanjiCustom').value;
+  kanjiCustomList=raw.split(/[\s,、，\n]+/).filter(x=>x.length);
+  buildKanji();
+}
+function buildKanji(){
+  const list=currentKanjiList();
+  kanjiPool=shuffle([...list]);
+  document.getElementById('kanjiDisplay').innerHTML='<span class="placeholder">スタート！</span>';
+  document.getElementById('kanjiHist').innerHTML='<span class="empty">まだありません</span>';
+  const d=document.getElementById('kanjiDraw');
+  d.disabled=!list.length;
+  document.getElementById('kanjiCounter').textContent = list.length? ('全 '+list.length+' 字／残り '+list.length+' 字') : 'リストが空です';
+}
+function drawKanji(){
+  if(!kanjiPool.length)return;
+  const k=kanjiPool.pop();
+  document.getElementById('kanjiDisplay').innerHTML=k;
+  const h=document.getElementById('kanjiHist');
+  if(h.querySelector('.empty'))h.innerHTML='';
+  const t=document.createElement('span'); t.className='tag mincho'; t.textContent=k; h.prepend(t);
+  const total=currentKanjiList().length;
+  document.getElementById('kanjiCounter').textContent='全 '+total+' 字／残り '+kanjiPool.length+' 字';
+  if(!kanjiPool.length)document.getElementById('kanjiDraw').disabled=true;
+}
+function resetKanji(){buildKanji();}
+
+/* ============ カード印刷 ============ */
+function poolForCards(mode){
+  if(mode==='num'){const max=+document.getElementById('numMax').value;return {items:Array.from({length:max},(_,i)=>i+1),title:'すうじ ビンゴ',font:'inherit'};}
+  if(mode==='kuku'){
+    const tabs=selectedTables();const s=new Set();
+    tabs.forEach(a=>{for(let b=1;b<=9;b++)s.add(a*b);});
+    return {items:[...s],title:'九九 ビンゴ',font:'inherit'};
+  }
+  return {items:[...currentKanjiList()],title:'かんじ ビンゴ',font:'"Yu Mincho",serif'};
+}
+function printCards(mode){
+  const {items,title,font}=poolForCards(mode);
+  const uniq=[...new Set(items)];
+  if(uniq.length<24){alert('カードを作るには24種類以上が必要です（今は'+uniq.length+'種類）。範囲やリストを増やしてください。');return;}
+  const n=Math.max(1,Math.min(120,+document.getElementById(mode+'Cards').value||1));
+  const area=document.getElementById('printArea'); area.innerHTML='';
+  for(let c=0;c<n;c++){
+    const pick=shuffle([...uniq]).slice(0,24);
+    const sheet=document.createElement('div'); sheet.className='sheet';
+    const card=document.createElement('div'); card.className='pcard';
+    const tt=document.createElement('div'); tt.className='ptitle'; tt.textContent=title; card.appendChild(tt);
+    const grid=document.createElement('div'); grid.className='pgrid';
+    let idx=0;
+    for(let i=0;i<25;i++){
+      const cell=document.createElement('div');
+      if(i===12){cell.className='pc free';cell.textContent='FREE';}
+      else{cell.className='pc';cell.style.fontFamily=font;cell.textContent=pick[idx++];}
+      grid.appendChild(cell);
+    }
+    card.appendChild(grid);
+    const name=document.createElement('div'); name.className='pname'; name.textContent='なまえ：＿＿＿＿＿＿＿＿＿＿';
+    sheet.appendChild(card); sheet.appendChild(name); area.appendChild(sheet);
+  }
+  window.print();
+}
+
+/* 初期化 */
+buildNum(); buildKuku(); buildKanji();
+</script>
+</body>
+</html>
